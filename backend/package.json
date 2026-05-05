@@ -1,0 +1,72 @@
+require('dotenv').config();
+const express = require('express');
+const http = require('http');
+const socketIo = require('socket.io');
+const cors = require('cors');
+const fs = require('fs');
+const path = require('path');
+
+const app = express();
+const server = http.createServer(app);
+const io = socketIo(server, { cors: { origin: "*" } });
+
+app.use(cors());
+app.use(express.json());
+app.use(express.static(path.join(__dirname, '../frontend')));
+
+// Data
+let matches = JSON.parse(fs.readFileSync(path.join(__dirname, '../data/matches.json'), 'utf8'));
+let premiums = {};
+const premiumsFile = path.join(__dirname, '../data/premiums.json');
+if (fs.existsSync(premiumsFile)) premiums = JSON.parse(fs.readFileSync(premiumsFile, 'utf8'));
+
+let pendingPayments = [];
+
+// APIs
+app.get('/api/matches', (req, res) => res.json(matches));
+app.get('/api/check-premium/:email', (req, res) => {
+  res.json({ premium: premiums[req.params.email] === true });
+});
+app.post('/api/submit-payment', (req, res) => {
+  const { email, txnId } = req.body;
+  if (!email || !txnId) return res.status(400).json({ error: 'Missing' });
+  pendingPayments.push({ email, txnId, date: new Date() });
+  res.json({ ok: true });
+});
+app.post('/api/admin/login', (req, res) => {
+  if (req.body.password === process.env.ADMIN_PASSWORD) res.json({ token: 'admin-token' });
+  else res.status(401).json({ error: 'No' });
+});
+app.get('/api/admin/pending', (req, res) => {
+  if (req.headers.authorization !== 'Bearer admin-token') return res.status(401).json({ error: 'Unauth' });
+  res.json(pendingPayments);
+});
+app.post('/api/admin/approve', (req, res) => {
+  if (req.headers.authorization !== 'Bearer admin-token') return res.status(401).json({ error: 'Unauth' });
+  const { email } = req.body;
+  premiums[email] = true;
+  fs.writeFileSync(premiumsFile, JSON.stringify(premiums, null, 2));
+  pendingPayments = pendingPayments.filter(p => p.email !== email);
+  res.json({ ok: true });
+});
+
+// Live simulation (30 sec)
+setInterval(() => {
+  let changed = false;
+  matches = matches.map(m => {
+    if (m.status === 'LIVE' && m.minute < 90) {
+      m.minute++;
+      if (Math.random() > 0.8) { m.homeScore++; changed=true; io.emit('goalAlert', { match: m }); }
+      if (Math.random() > 0.85) { m.awayScore++; changed=true; io.emit('goalAlert', { match: m }); }
+    }
+    return m;
+  });
+  if (changed) {
+    fs.writeFileSync(path.join(__dirname, '../data/matches.json'), JSON.stringify(matches, null, 2));
+    io.emit('liveScores', matches);
+  }
+}, 30000);
+
+io.on('connection', (s) => s.emit('liveScores', matches));
+
+server.listen(process.env.PORT || 5000, () => console.log('Fescore running'));
