@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html>
+<head><title>Fescore Admin</title></head>
+<body style="background:#0a0f1e;color:#fff;padding:20px">
+    <h2>Admin Panel</h2>
+    <input type="password" id="adminPass" placeholder="Password">
+    <button onclick="login()">Login</button>
+    <div id="adminArea" style="display:none">
+        <h3>Pending Payments</h3>
+        <ul id="pendingList"></ul>
+    </div>
+    <script>
+        async function login(){
+            const pass = document.getElementById('adminPass').value;
+            const res = await fetch('/api/admin/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:pass})});
+            if(res.ok){
+                const data = await res.json();
+                localStorage.setItem('adminToken', data.token);
+                document.getElementById('adminArea').style.display='block';
+                loadPending();
+            } else alert('Wrong password');
+        }
+        async function loadPending(){
+            const token = localStorage.getItem('adminToken');
+            const res = await fetch('/api/admin/pending',{headers:{'Authorization':`Bearer ${token}`}});
+            const pending = await res.json();
+            const ul = document.getElementById('pendingList');
+            ul.innerHTML='';
+            pending.forEach(p=>{
+                ul.innerHTML += `<li>${p.email} - TXN: ${p.txnId} <button onclick="approve('${p.email}')">Approve</button></li>`;
+            });
+        }
+        async function approve(email){
+            const token = localStorage.getItem('adminToken');
+            await fetch('/api/admin/approve',{method:'POST',headers:{'Content-Type':'application/json','Authorization':`Bearer ${token}`},body:JSON.stringify({email})});
+            loadPending();
+        }
+    </script>
+</body>
+</html>
