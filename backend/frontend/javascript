@@ -1,0 +1,54 @@
+const leagues = [
+  { name: "Premier League", id: "EPL" },
+  { name: "LaLiga", id: "LALIGA" },
+  { name: "Serie A", id: "SERIEA" },
+  { name: "Bundesliga", id: "BUND" },
+  { name: "Ligue 1", id: "LIG1" },
+  { name: "Champions League", id: "UCL" }
+];
+
+const teams = {
+  "Premier League": ["Man City", "Arsenal", "Liverpool", "Chelsea", "Man United", "Tottenham", "Newcastle", "Aston Villa"],
+  "LaLiga": ["Real Madrid", "Barcelona", "Atletico Madrid", "Sevilla", "Real Sociedad", "Villarreal"],
+  "Serie A": ["Juventus", "Inter", "AC Milan", "Napoli", "Roma", "Lazio"],
+  "Bundesliga": ["Bayern", "Dortmund", "Leverkusen", "Leipzig", "Frankfurt"],
+  "Ligue 1": ["PSG", "Marseille", "Monaco", "Lyon", "Nice"],
+  "Champions League": ["Bayern", "Real Madrid", "Man City", "PSG", "Barcelona", "Liverpool", "Inter", "Dortmund"]
+};
+
+const statuses = ["LIVE", "1ST_HALF", "2ND_HALF", "TODAY", "FT"];
+const minutes = [15, 30, 45, 55, 68, 75, 82, 90];
+let matches = [];
+let id = 1;
+
+for (let l of leagues) {
+  let leagueTeams = teams[l.name] || ["Team A", "Team B"];
+  for (let i = 0; i < leagueTeams.length / 2; i++) {
+    for (let j = i+1; j < leagueTeams.length; j++) {
+      if (matches.length >= 120) break;
+      let home = leagueTeams[i];
+      let away = leagueTeams[j];
+      let status = statuses[Math.floor(Math.random() * statuses.length)];
+      let minute = status !== "TODAY" && status !== "FT" ? minutes[Math.floor(Math.random() * minutes.length)] : null;
+      let homeScore = status === "TODAY" ? null : (status === "FT" ? Math.floor(Math.random() * 5) : Math.floor(Math.random() * 3));
+      let awayScore = status === "TODAY" ? null : (status === "FT" ? Math.floor(Math.random() * 4) : Math.floor(Math.random() * 2));
+      matches.push({
+        id: String(id++),
+        league: l.name,
+        leagueId: l.id,
+        homeTeam: home,
+        awayTeam: away,
+        homeScore: homeScore,
+        awayScore: awayScore,
+        status: status,
+        minute: minute,
+        date: new Date().toISOString()
+      });
+    }
+  }
+}
+
+// Limit to 120 matches
+matches = matches.slice(0, 120);
+console.log(JSON.stringify(matches, null, 2));
+// Copy output and replace your matches.json file with it
